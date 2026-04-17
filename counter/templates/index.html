@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>UI Pembiayaan</title>
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
+  <style>
+    body { background: #f3f4f6; }
+    .card { border-radius: 14px; }
+  </style>
+</head>
+<body>
+
+<div class="container py-4">
+
+  <!-- Panel -->
+  <div class="card shadow-sm mb-4">
+    <div class="card-body">
+      <h5 class="mb-3">Panel Input</h5>
+
+      <div class="row g-3">
+        <div class="col-md-4">
+          <label>Tarif ujroh</label>
+          <input type="text" class="form-control ujroh" value="{{ params.rent_price|default:"0" }}" disabled>
+        </div>
+
+        <div class="col-md-4">
+          <label>Harga Emas</label>
+          <input type="text" class="form-control gold-price" value="{{ params.gold_price|default:"0" }}" disabled>
+        </div>
+
+        <div class="col-md-4">
+          <label>Allowance</label>
+          <input type="text" class="form-control allowance" value="{{ params.allowance|default:"0" }}" disabled>
+        </div>
+
+        <div class="col-md-4">
+          <label>Harga dasar emas</label>
+          <input type="text" class="form-control hde" value="" disabled>
+        </div>
+
+        <div class="col-md-4">
+          <label>Jangka Waktu</label>
+          <select class="form-select">
+            <option>1 Bulan</option>
+            <option>2 Bulan</option>
+            <option>3 Bulan</option>
+            <option>4 Bulan</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tabel -->
+  <div class="card shadow-sm">
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-bordered mb-0 align-middle">
+          <thead>
+            <tr>
+              <th>Berat (gram) </th>
+              <th>Jenis</th>
+              <th>Karat</th>
+              <th>Persentase jenis</th>
+              <th>Persentase karat</th>
+              <th>Taksiran</th>
+              <th>Biaya Titip</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+          <tfoot>
+            <tr>
+              <td></td>
+              <td colspan="4" class="text-end fw-bold">Total</td>
+              <td><input type="text" id="totalPembiayaan" class="form-control" readonly></td>
+              <td><input type="text" id="totalBiayaTitip" class="form-control" readonly></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const tbody = document.querySelector("tbody");
+const hargaEmasInput = document.querySelector(".gold-price");
+const ujrohInput = document.querySelector(".ujroh");
+const hde = document.querySelector(".hde");
+const allowance = document.querySelector(".allowance")
+
+var base_gold_price = (parseFloat(hargaEmasInput.value.replace(/\./g, "")) || 0) * (0.97);
+hargaEmasInput.value = parseFloat(hargaEmasInput.value.replace(/\./g, "")).toLocaleString("id-ID");
+hde.value = base_gold_price.toLocaleString("id-ID");
+
+// bikin row
+function createRow() {
+  const row = document.createElement("tr");
+
+
+  row.innerHTML = `
+    <td><input type="number" class="form-control berat" placeholder="Gram"></td>
+
+    <td>
+      <select class="form-select jenis">
+        <option selected disabled>Pilih jenis</option>
+        <option value="80">Perhiasan (80%)</option>
+        <option value="90">LM (90%)</option>
+      </select>
+    </td>
+
+    <td>
+      <input type="number" class="form-control karat" placeholder="Karat" max="24" />
+    </td>
+
+    <td><input type="text" class="form-control persentase-jenis" value="0" readonly></td>
+    <td><input type="text" class="form-control persentase-karat" value="0" readonly></td>
+    <td><input type="text" class="form-control taksiran" value="0" readonly></td>
+    <td><input type="text" class="form-control biayaTitip" value="0" readonly></td>
+
+    <td>
+      <button class="btn btn-danger btn-sm hapus">Hapus</button>
+    </td>
+  `;
+
+  setupRow(row);
+  return row;
+}
+
+// setup logic per row
+function setupRow(row) {
+  const berat = row.querySelector(".berat");
+  const jenis = row.querySelector(".jenis");
+  const karat = row.querySelector(".karat");
+  var persentaseKarat = row.querySelector(".karat").value;
+  const persentase = row.querySelector(".persentase-jenis");
+  const persentaseKaratInput = row.querySelector(".persentase-karat");
+  const taksiran = row.querySelector(".taksiran");
+  const biayaTitip = row.querySelector(".biayaTitip");
+  const jangkaWaktu = document.querySelector(".card .form-select");
+  const hapus = row.querySelector(".hapus");
+
+  function hitungTotal() {
+    let totalTaksiran = 0;
+    let totalBiayaTitip = 0;
+
+    document.querySelectorAll("tbody tr").forEach(row => {
+      const biayaTitip = row.querySelector(".biayaTitip");
+      const taksiran = row.querySelector(".taksiran");
+
+      const b = parseFloat(biayaTitip.value.replace(/\./g, "")) || 0;
+      const t = parseFloat(taksiran.value.replace(/\./g, "")) || 0;
+
+      totalBiayaTitip += b;
+      totalTaksiran += t;
+    });
+
+    document.getElementById("totalPembiayaan").value =
+      totalTaksiran.toLocaleString("id-ID");
+
+    document.getElementById("totalBiayaTitip").value =
+      totalBiayaTitip.toLocaleString("id-ID");
+  }
+
+  function hitung() {
+    const b = parseFloat(berat.value) || 0;
+    const j = parseFloat(jenis.value) / 100;
+    const k = parseFloat(karat.value) || 0;
+    const w = parseInt(jangkaWaktu.value) || 1;
+    const hargaEmas =  parseFloat("{{ params.gold_price|default:"0" }}") || 0;
+    const persentaseKaratInput = row.querySelector(".persentase-karat");
+
+
+    console.log({ b, j, k, w, hargaEmas, persentaseKarat });
+    
+    const hasilTitipan = b  * (persentaseKaratInput.value / 100) * ujrohInput.value * (w * 2);
+    const hasilTaksiran = b * base_gold_price * (j) * (persentaseKaratInput.value / 100);
+    
+    biayaTitip.value = hasilTitipan.toLocaleString("id-ID");
+    taksiran.value = hasilTaksiran.toLocaleString("id-ID"); 
+    {% comment %} console.log({ hasilTitipan, hasilTaksiran }); {% endcomment %}
+    hitungTotal();  
+  }
+
+  // event
+  berat.addEventListener("input", hitung);
+  karat.addEventListener("change", () => {
+    persentaseKaratInput.value = (karat.value / 24 * 100).toFixed(2);
+    hitung();
+  });
+
+  jenis.addEventListener("change", () => {
+    const val = jenis.value;
+    persentase.value = val + "%";
+    console.log({ val });
+    hitung();
+  });
+
+  hapus.addEventListener("click", () => {
+    row.remove();
+    hitungTotal();
+  });
+
+  jangkaWaktu.addEventListener("change", hitung);
+}
+
+// tambah row
+function addRow() {
+  tbody.appendChild(createRow());
+}
+
+// init pertama
+addRow();
+
+// tombol tambah
+const btn = document.createElement("button");
+btn.textContent = "Tambah Baris";
+btn.className = "btn btn-primary mt-3";
+btn.onclick = addRow;
+
+document.querySelector(".container").appendChild(btn);
+</script>
+
+</body>
+</html>
